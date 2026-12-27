@@ -1,25 +1,20 @@
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
-export async function apiRequest(path, { method = "GET", body, signal } = {}) {
-  const headers = {};
-  const init = { method, signal, headers };
+export async function apiRequest(path, { method = "GET", body, token } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
 
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    init.body = JSON.stringify(body);
-  }
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
 
-  const response = await fetch(`${BASE_URL}${path}`, init);
-  if (response.status === 204) return { data: null, headers: response.headers };
-
-  const contentType = response.headers.get("content-type") || "";
-  const payload = contentType.includes("application/json") ? await response.json() : null;
-
-  if (!response.ok) {
-    const err = new Error(payload?.error || `Request failed (${response.status})`);
-    err.details = Array.isArray(payload?.details) ? payload.details : [];
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
     throw err;
   }
-
-  return { data: payload, headers: response.headers };
+  return data;
 }
